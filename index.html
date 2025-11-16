@@ -1,0 +1,317 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Calculadora de Impuesto a la Renta Diferido (Seguros)</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            margin: 20px;
+            background-color: #f4f4f9;
+            color: #333;
+        }
+        .container {
+            max-width: 900px;
+            margin: auto;
+            background: #fff;
+            padding: 30px;
+            border-radius: 8px;
+            box-shadow: 0 4px 8px rgba(0, 0, 0, 0.1);
+        }
+        h2 {
+            color: #0056b3;
+            border-bottom: 2px solid #0056b3;
+            padding-bottom: 10px;
+            margin-top: 20px;
+        }
+        .input-group, .result-section {
+            margin-bottom: 20px;
+            padding: 15px;
+            border: 1px solid #ddd;
+            border-radius: 5px;
+        }
+        label {
+            display: block;
+            margin-bottom: 5px;
+            font-weight: bold;
+        }
+        input[type="number"], select {
+            width: 100%;
+            padding: 10px;
+            margin-bottom: 10px;
+            border: 1px solid #ccc;
+            border-radius: 4px;
+            box-sizing: border-box;
+        }
+        button {
+            background-color: #007bff;
+            color: white;
+            padding: 12px 20px;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 16px;
+            transition: background-color 0.3s ease;
+        }
+        button:hover {
+            background-color: #0056b3;
+        }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 10px;
+        }
+        th, td {
+            border: 1px solid #ddd;
+            padding: 8px;
+            text-align: right;
+        }
+        th {
+            background-color: #f2f2f2;
+            text-align: center;
+        }
+        .text-left {
+            text-align: left;
+        }
+        .debe { color: green; }
+        .haber { color: red; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h1>Calculadora de Gasto de Seguros Diferido (NIC 12)</h1>
+
+    <div class="input-group">
+        <h2>Datos Variables</h2>
+        <label for="prima_total">Prima Total del Seguro (Sin IGV):</label>
+        <input type="number" id="prima_total" value="10000" min="0">
+        
+        <label for="utilidad_2024">Utilidad Contable 2024 (Antes de IR):</label>
+        <input type="number" id="utilidad_2024" value="1000000" min="0">
+
+        <label for="utilidad_2025">Utilidad Contable 2025 (Asumida, Antes de IR):</label>
+        <input type="number" id="utilidad_2025" value="1000000" min="0">
+
+        <label for="tasa_ir">Tasa de Impuesto a la Renta (Ej: 0.295 para 29.5%):</label>
+        <input type="number" id="tasa_ir" value="0.295" step="0.001" min="0" max="1">
+        
+        <label for="meses_2024">Meses de Cobertura en el Ejercicio 2024 (Ej: 8 para Mayo-Dic):</label>
+        <input type="number" id="meses_2024" value="8" min="0" max="12">
+        
+        <button onclick="calcularIR()">Calcular Resultados</button>
+    </div>
+
+    <div id="resultados" class="result-section" style="display: none;">
+        </div>
+</div>
+
+<script>
+    function format(num) {
+        return parseFloat(num).toFixed(2);
+    }
+
+    function calcularIR() {
+        const prima_total = parseFloat(document.getElementById('prima_total').value);
+        const utilidad_2024 = parseFloat(document.getElementById('utilidad_2024').value);
+        const utilidad_2025 = parseFloat(document.getElementById('utilidad_2025').value);
+        const tasa_ir = parseFloat(document.getElementById('tasa_ir').value);
+        const meses_2024 = parseInt(document.getElementById('meses_2024').value);
+
+        if (isNaN(prima_total) || isNaN(utilidad_2024) || isNaN(utilidad_2025) || isNaN(tasa_ir) || isNaN(meses_2024) || meses_2024 < 0 || meses_2024 > 12) {
+            alert("Por favor, introduce valores válidos en todos los campos.");
+            return;
+        }
+
+        const meses_2025 = 12 - meses_2024;
+        const prima_mensual = prima_total / 12;
+
+        // --- CÁLCULOS 2024 ---
+        const gasto_tributario_2024 = prima_mensual * meses_2024;
+        const adicion_temporal_2024 = prima_total - gasto_tributario_2024; 
+        
+        const renta_neta_2024 = utilidad_2024 + adicion_temporal_2024;
+
+        const ir_contable_2024 = utilidad_2024 * tasa_ir;
+        const ir_corriente_2024 = renta_neta_2024 * tasa_ir;
+        const ir_diferido_2024 = adicion_temporal_2024 * tasa_ir;
+
+        // --- CÁLCULOS 2025 ---
+        // La deducción es el gasto tributario del 2025
+        const deduccion_temporal_2025 = prima_mensual * meses_2025; 
+        
+        const renta_neta_2025 = utilidad_2025 - deduccion_temporal_2025;
+
+        const ir_contable_2025 = utilidad_2025 * tasa_ir;
+        const ir_corriente_2025 = renta_neta_2025 * tasa_ir;
+        // El IR diferido 2025 debe ser igual y opuesto al 2024 para reversión
+        const ir_diferido_2025 = -ir_diferido_2024; 
+
+        // --- GENERACIÓN DE RESULTADOS HTML ---
+        let htmlContent = `
+            <h2>Resultados por Ejercicio</h2>
+
+            <h3>1. Determinación de la Diferencia Temporal</h3>
+            <table>
+                <tr>
+                    <th class="text-left">Detalle</th>
+                    <th>Valor (S/)</th>
+                    <th>Comentario</th>
+                </tr>
+                <tr>
+                    <td class="text-left">Prima Gasto Contable Total (2024)</td>
+                    <td>${format(prima_total)}</td>
+                    <td>Asumido se registra todo al inicio (65)</td>
+                </tr>
+                <tr>
+                    <td class="text-left">Gasto Tributario Deducible 2024 (${meses_2024} meses)</td>
+                    <td>${format(gasto_tributario_2024)}</td>
+                    <td>Principio de Devengado</td>
+                </tr>
+                <tr>
+                    <td class="text-left">Gasto Tributario Deducible 2025 (${meses_2025} meses)</td>
+                    <td>${format(deduccion_temporal_2025)}</td>
+                    <td>Se deduce como gasto en 2025</td>
+                </tr>
+                <tr>
+                    <td class="text-left"><strong>Adición Temporal 2024</strong> (Activo Diferido)</td>
+                    <td><strong>${format(adicion_temporal_2024)}</strong></td>
+                    <td>${format(prima_total)} - ${format(gasto_tributario_2024)}</td>
+                </tr>
+            </table>
+            
+            <h3>2. Impuesto a la Renta 2024 (IR ${format(tasa_ir * 100)}%)</h3>
+            <table>
+                <tr>
+                    <th class="text-left">Detalle</th>
+                    <th>Impuesto Contable (S/)</th>
+                    <th>Impuesto Corriente (S/)</th>
+                    <th>Impuesto Diferido (S/)</th>
+                </tr>
+                <tr>
+                    <td class="text-left">Utilidad Contable</td>
+                    <td>${format(utilidad_2024)}</td>
+                    <td>${format(utilidad_2024)}</td>
+                    <td>0.00</td>
+                </tr>
+                <tr>
+                    <td class="text-left">Adición Temporal</td>
+                    <td>0.00</td>
+                    <td>${format(adicion_temporal_2024)}</td>
+                    <td>${format(adicion_temporal_2024)}</td>
+                </tr>
+                <tr>
+                    <td class="text-left"><strong>Renta Neta Tributaria</strong></td>
+                    <td>${format(utilidad_2024)}</td>
+                    <td><strong>${format(renta_neta_2024)}</strong></td>
+                    <td>${format(adicion_temporal_2024)}</td>
+                </tr>
+                <tr>
+                    <td class="text-left"><strong>IR ${format(tasa_ir * 100)}%</strong></td>
+                    <td>${format(ir_contable_2024)}</td>
+                    <td><strong>${format(ir_corriente_2024)}</strong></td>
+                    <td><strong>${format(ir_diferido_2024)} (Activo)</strong></td>
+                </tr>
+            </table>
+
+            <h4>Asiento Contable 2024 (Ajuste IR Corriente y Diferido)</h4>
+            <table>
+                <tr>
+                    <th class="text-left" style="width: 50%;">Detalle</th>
+                    <th>Debe (S/)</th>
+                    <th>Haber (S/)</th>
+                </tr>
+                <tr>
+                    <td class="text-left">881 Impuesto Corriente</td>
+                    <td class="debe">${format(ir_corriente_2024)}</td>
+                    <td></td>
+                </tr>
+                <tr>
+                    <td class="text-left">371 Impuesto a la Renta Diferido (Activo)</td>
+                    <td class="debe">${format(ir_diferido_2024)}</td>
+                    <td></td>
+                </tr>
+                <tr>
+                    <td class="text-left">4017 IR Corriente a Pagar</td>
+                    <td></td>
+                    <td class="haber">${format(ir_corriente_2024)}</td>
+                </tr>
+                <tr>
+                    <td class="text-left">882 Impuesto a las Ganancias Diferido (Ingreso)</td>
+                    <td></td>
+                    <td class="haber">${format(ir_diferido_2024)}</td>
+                </tr>
+            </table>
+            
+            <h3>3. Impuesto a la Renta 2025 (IR ${format(tasa_ir * 100)}% - Reversión)</h3>
+            <table>
+                <tr>
+                    <th class="text-left">Detalle</th>
+                    <th>Impuesto Contable (S/)</th>
+                    <th>Impuesto Corriente (S/)</th>
+                    <th>Impuesto Diferido (S/)</th>
+                </tr>
+                <tr>
+                    <td class="text-left">Utilidad Contable (Asumida)</td>
+                    <td>${format(utilidad_2025)}</td>
+                    <td>${format(utilidad_2025)}</td>
+                    <td>0.00</td>
+                </tr>
+                <tr>
+                    <td class="text-left">Deducción Temporal (Gasto 2025)</td>
+                    <td>0.00</td>
+                    <td>(${format(deduccion_temporal_2025)})</td>
+                    <td>(${format(deduccion_temporal_2025)})</td>
+                </tr>
+                <tr>
+                    <td class="text-left"><strong>Renta Neta Tributaria</strong></td>
+                    <td>${format(utilidad_2025)}</td>
+                    <td><strong>${format(renta_neta_2025)}</strong></td>
+                    <td>(${format(deduccion_temporal_2025)})</td>
+                </tr>
+                <tr>
+                    <td class="text-left"><strong>IR ${format(tasa_ir * 100)}%</strong></td>
+                    <td>${format(ir_contable_2025)}</td>
+                    <td><strong>${format(ir_corriente_2025)}</strong></td>
+                    <td><strong>(${format(ir_diferido_2024)}) (Reversión)</strong></td>
+                </tr>
+            </table>
+
+            <h4>Asiento Contable 2025 (Ajuste IR Corriente y Reversión Diferido)</h4>
+            <table>
+                <tr>
+                    <th class="text-left" style="width: 50%;">Detalle</th>
+                    <th>Debe (S/)</th>
+                    <th>Haber (S/)</th>
+                </tr>
+                <tr>
+                    <td class="text-left">881 Impuesto Corriente</td>
+                    <td class="debe">${format(ir_corriente_2025)}</td>
+                    <td></td>
+                </tr>
+                <tr>
+                    <td class="text-left">882 Impuesto a las Ganancias Diferido (Gasto)</td>
+                    <td class="debe">${format(ir_diferido_2024)}</td>
+                    <td></td>
+                </tr>
+                <tr>
+                    <td class="text-left">4017 IR Corriente a Pagar</td>
+                    <td></td>
+                    <td class="haber">${format(ir_corriente_2025)}</td>
+                </tr>
+                <tr>
+                    <td class="text-left">371 Impuesto a la Renta Diferido (Activo)</td>
+                    <td></td>
+                    <td class="haber">${format(ir_diferido_2024)}</td>
+                </tr>
+            </table>
+        `;
+
+        document.getElementById('resultados').innerHTML = htmlContent;
+        document.getElementById('resultados').style.display = 'block';
+    }
+</script>
+
+</body>
+</html>
